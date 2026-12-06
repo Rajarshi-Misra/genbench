@@ -1,0 +1,177 @@
+{
+ "meta": {
+  "name": "klein-fp8",
+  "workflow": "klein_fp8.json",
+  "seed": 42,
+  "cold": false,
+  "run_index": 0,
+  "started": "2026-12-06T11:54:49",
+  "comfy_argv": [
+   "main.py",
+   "--lowvram",
+   "--port",
+   "8188"
+  ],
+  "comfy_version": "0.34.0",
+  "torch": "2.14.0+cu126",
+  "device": "cuda:0 NVIDIA GeForce RTX 3050 6GB Laptop GPU : cudaMallocAsync"
+ },
+ "t_submit": 1168.594767687,
+ "error": null,
+ "images": [
+  "/home/rmisra/ComfyUI/output/Flux2-Klein_00014_.png"
+ ],
+ "events": [
+  {
+   "t": 1168.598199403,
+   "type": "status",
+   "data": {
+    "status": {
+     "exec_info": {
+      "queue_remaining": 0
+     }
+    },
+    "sid": "a4cad997-d8a0-4e05-80fa-f62d2fa0613a"
+   }
+  },
+  {
+   "t": 1168.602116905,
+   "type": "status",
+   "data": {
+    "status": {
+     "exec_info": {
+      "queue_remaining": 1
+     }
+    }
+   }
+  },
+  {
+   "t": 1168.60227324,
+   "type": "status",
+   "data": {
+    "status": {
+     "exec_info": {
+      "queue_remaining": 1
+     }
+    }
+   }
+  },
+  {
+   "t": 1168.602370504,
+   "type": "execution_start",
+   "data": {
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6",
+    "timestamp": 1796538289648
+   }
+  },
+  {
+   "t": 1168.602535425,
+   "type": "execution_cached",
+   "data": {
+    "nodes": [
+     "76",
+     "78",
+     "77:80",
+     "77:81",
+     "77:82",
+     "77:83",
+     "77:84",
+     "77:85",
+     "77:86",
+     "77:87",
+     "77:88",
+     "77:89",
+     "77:90",
+     "77:91",
+     "77:92",
+     "77:93"
+    ],
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6",
+    "timestamp": 1796538289651
+   }
+  },
+  {
+   "t": 1168.602645282,
+   "type": "executed",
+   "data": {
+    "node": "78",
+    "display_node": "78",
+    "output": {
+     "images": [
+      {
+       "filename": "Flux2-Klein_00014_.png",
+       "subfolder": "",
+       "type": "output"
+      }
+     ]
+    },
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6"
+   }
+  },
+  {
+   "t": 1168.602774205,
+   "type": "progress_state",
+   "data": {
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6",
+    "nodes": {
+     "78": {
+      "value": 1,
+      "max": 1,
+      "state": "finished",
+      "node_id": "78",
+      "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6",
+      "display_node_id": "78",
+      "parent_node_id": null,
+      "real_node_id": "78"
+     }
+    }
+   }
+  },
+  {
+   "t": 1168.687313047,
+   "type": "execution_success",
+   "data": {
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6",
+    "timestamp": 1796538289736
+   }
+  },
+  {
+   "t": 1168.687981208,
+   "type": "status",
+   "data": {
+    "status": {
+     "exec_info": {
+      "queue_remaining": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1168.688113397,
+   "type": "executing",
+   "data": {
+    "node": null,
+    "prompt_id": "41f91033-36ac-4265-8402-48a8d48b1cf6"
+   }
+  }
+ ],
+ "samples": [
+  {
+   "t": 1168.5928189,
+   "vram_mib": 3304,
+   "comfy_rss_mib": 9446.39453125,
+   "sys_used_mib": 13262.3359375,
+   "swap_used_mib": 2161.390625
+  }
+ ],
+ "vram_readings": [
+  {
+   "t": 1168.581937157,
+   "vram_mib": 3304
+  },
+  {
+   "t": 1168.682294006,
+   "vram_mib": 3304
+  }
+ ]
+}
