@@ -95,13 +95,17 @@ def phases(res: Result, wf: dict) -> dict:
     # Sampler intervals, raw and uninterpreted: [start -> progress 1, progress 1 -> 2, ...,
     # last progress -> sampler end]. Which interval is "step k" is an OPEN question (1 Dec trace:
     # 0.12, 3.49, 2.90, 3.08, 2.18 s); test with steps=1 before labelling them.
-    sampler_intervals = []
+    sampler_intervals: list[float] = []
+    sampler_steps, progress_seen = None, 0
     for sp in spans:
         if sp.phase != "sample":
             continue
         ticks = [e.t for e in res.events if e.type == "progress" and e.data.get("node") == sp.node]
         edges = [sp.t0] + ticks + [sp.t1]
         sampler_intervals = [round(b - a, 3) for a, b in zip(edges, edges[1:])]
+        progress = [e for e in res.events if e.type == "progress" and e.data.get("node") == sp.node]
+        sampler_steps = max((e.data.get("max", 0) for e in progress), default=None)
+        progress_seen = len({e.data.get("value") for e in progress})
 
     cached_ev = _first(res, "execution_cached")
     cached = cached_ev.data.get("nodes", []) if cached_ev else []
@@ -113,6 +117,8 @@ def phases(res: Result, wf: dict) -> dict:
         "per_node_s": [{"node": sp.node, "class_type": sp.class_type, "phase": sp.phase,
                         "s": round(sp.t1 - sp.t0, 3)} for sp in spans],
         "sampler_intervals_s": sampler_intervals,
+        "sampler_steps": sampler_steps,
+        "progress_events_seen": progress_seen,
         "cached_class_types": cached_types,
         "cached_phases": sorted({phase_of(ct) for ct in cached_types}),
         "unmapped_class_types": sorted({sp.class_type for sp in spans if sp.phase == "other"}),
@@ -191,7 +197,8 @@ def summarise(res: Result, samples: list[Sample], vram_readings: list[tuple[floa
     """One JSONL row. `invalid` lists every reason not to trust it; an empty list = usable."""
     ph = phases(res, wf)
     mem = memory(samples, vram_readings, res, wf)
-    invalid = []
+    invalid: list[str] = []    # reasons NOT to trust the row's numbers
+    warnings: list[str] = []   # the numbers hold, but read one column with care
     if "error" in ph:
         invalid.append(ph["error"])
     else:
@@ -203,13 +210,20 @@ def summarise(res: Result, samples: list[Sample], vram_readings: list[tuple[floa
             invalid.append("cold run, but loaders/text encoder were cached (free() not applied)")
         if ph["unmapped_class_types"]:
             invalid.append(f"unmapped class types {ph['unmapped_class_types']}: extend PHASE_OF")
+        if not meta.get("cold") and "text_encode" in ph["per_phase_s"]:
+            invalid.append("warm run re-ran the text encoder (its cached output was dropped): "
+                           "not a warm measurement")
+        # Not invalid: totals are still right, but adjacent steps are merged in the intervals.
+        if ph["sampler_steps"] and ph["progress_events_seen"] < ph["sampler_steps"]:
+            warnings.append(f"only {ph['progress_events_seen']} of {ph['sampler_steps']} progress "
+                            "events arrived: sampler_intervals_s merges steps")
     # Peak VRAM is kept, but under dynamic VRAM ComfyUI fills whatever is free, so a peak at the
     # card's ceiling means "used everything it was given", not "needs this much".
     total = (meta.get("vram_budget") or {}).get("comfy_vram_total_mib")
     peak = mem.get("vram_peak_mib")
     if total and peak is not None:
         mem["vram_peak_at_ceiling"] = peak >= total - CEILING_MARGIN_MIB
-    return {"meta": meta, "invalid": invalid, "timing": ph, "memory": mem,
+    return {"meta": meta, "invalid": invalid, "warnings": warnings, "timing": ph, "memory": mem,
             "images": [str(p) for p in res.images]}
 
 
@@ -263,6 +277,7 @@ def main() -> None:
             v0, v1, waited = wait_vram_settled()   # free() is applied between prompts, not at once
             print(f"free(): VRAM {v0} -> {v1} MiB, settled after {waited:.1f} s")
         meta = {"name": a.name, "workflow": a.workflow.name, "seed": seed, "cold": a.cold,
+                "prompt": a.prompt,  # None = the prompt saved in the workflow
                 "run_index": i, "started": dt.datetime.now().isoformat(timespec="seconds"),
                 "comfy_argv": stats["system"].get("argv"),
                 "comfy_version": stats["system"].get("comfyui_version"),

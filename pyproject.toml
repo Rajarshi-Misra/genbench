@@ -3,7 +3,12 @@ name = "genbench"
 version = "0.0.1"
 description = "Controlled benchmarks for local image/video generation on consumer GPUs"
 requires-python = ">=3.11"
-dependencies = ["psutil>=5.9", "websocket-client>=1.7"]
+dependencies = [
+    "numpy>=2.4.6",
+    "pillow>=13.0.0",
+    "psutil>=5.9",
+    "websocket-client>=1.7",
+]
 
 [build-system]
 requires = ["hatchling"]
