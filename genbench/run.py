@@ -36,7 +36,7 @@ BENCH = ROOT / "benchmarks"
 PHASE_OF = {
     "UNETLoader": "load", "UnetLoaderGGUF": "load", "CLIPLoader": "load", "DualCLIPLoader": "load",
     "CLIPLoaderGGUF": "load", "VAELoader": "load", "CheckpointLoaderSimple": "load",
-    "CLIPTextEncode": "text_encode",
+    "CLIPTextEncode": "text_encode", "LoadEncodeUnload": "text_encode",  # latter includes its load
     "SamplerCustomAdvanced": "sample", "KSampler": "sample", "KSamplerAdvanced": "sample",
     "VAEDecode": "decode", "VAEDecodeTiled": "decode",
     "SaveImage": "save",
