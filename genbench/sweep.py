@@ -8,7 +8,8 @@ flags -> waits until it answers -> runs `genbench.run --cold` once, then `--repe
 The rows land in benchmarks/<date>.jsonl like any other run; each one carries its level in
 meta.vram_budget, so they can be grouped afterwards.
 
-Levels: a number = `--reserve-vram <GB>` (0 = no flag), `nodyn` = `--disable-dynamic-vram`.
+Levels: a number = `--reserve-vram <GB>` (0 = no flag), `nodyn` = `--disable-dynamic-vram`,
+`nodyn-lowvram` = `--disable-dynamic-vram --lowvram` (this also runs the text encoder on the CPU).
 Every "cold" run here is model-cold but disk-warm: the weight files stay in the OS page cache.
 
 It KILLS the ComfyUI already running on the port, and leaves the last level's server stopped.
@@ -34,6 +35,8 @@ PORT = 8188
 def flags_for(level: str) -> list[str]:
     if level == "nodyn":
         return ["--disable-dynamic-vram"]
+    if level == "nodyn-lowvram":   # without dynamic VRAM, --lowvram = text encoder on CPU
+        return ["--disable-dynamic-vram", "--lowvram"]
     gb = float(level)
     return [] if gb == 0 else ["--reserve-vram", f"{gb:g}"]
 

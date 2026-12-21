@@ -13,3 +13,17 @@ dependencies = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[project.optional-dependencies]
+# Image-quality scoring (genbench.quality). CPU-only torch: scoring a few dozen images
+# does not need the GPU, and it keeps the GPU free for the benchmark itself.
+quality = ["lpips>=0.1.4", "torch>=2.5", "torchvision>=0.20"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -19,7 +19,9 @@ import argparse
 import dataclasses
 import datetime as dt
 import json
+import platform
 import shutil
+import subprocess
 from pathlib import Path
 
 from genbench.comfy import Comfy, Event, Result, load_workflow, set_input
@@ -35,14 +37,15 @@ BENCH = ROOT / "benchmarks"
 # land in "other" and are listed in the row, so the map can be extended instead of silently lying.
 PHASE_OF = {
     "UNETLoader": "load", "UnetLoaderGGUF": "load", "CLIPLoader": "load", "DualCLIPLoader": "load",
-    "CLIPLoaderGGUF": "load", "VAELoader": "load", "CheckpointLoaderSimple": "load",
+    "CLIPLoaderGGUF": "load", "DualCLIPLoaderGGUF": "load", "VAELoader": "load", "CheckpointLoaderSimple": "load",
     "CLIPTextEncode": "text_encode", "LoadEncodeUnload": "text_encode",  # latter includes its load
     "SamplerCustomAdvanced": "sample", "KSampler": "sample", "KSamplerAdvanced": "sample",
     "VAEDecode": "decode", "VAEDecodeTiled": "decode",
     "SaveImage": "save",
 }
 SETUP = {"PrimitiveInt", "PrimitiveStringMultiline", "RandomNoise", "KSamplerSelect",
-         "EmptyFlux2LatentImage", "CFGGuider", "ConditioningZeroOut", "Flux2Scheduler"}
+         "EmptyFlux2LatentImage", "CFGGuider", "ConditioningZeroOut", "Flux2Scheduler",
+         "EmptySD3LatentImage", "BasicScheduler"}
 
 
 def phase_of(class_type: str) -> str:
@@ -227,6 +230,65 @@ def summarise(res: Result, samples: list[Sample], vram_readings: list[tuple[floa
             "images": [str(p) for p in res.images]}
 
 
+# --- version capture --------------------------------------------------------------------------
+COMFY_DIR = Path.home() / "ComfyUI"
+MODEL_EXT = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin")
+
+
+def _git(path: Path) -> str | None:
+    """Short commit of the repo at `path`, with -dirty if it has uncommitted changes."""
+    if not (path / ".git").exists():
+        return None
+    try:
+        head = subprocess.run(["git", "-C", str(path), "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(path), "status", "--porcelain",
+                                "--untracked-files=no"], capture_output=True, text=True).stdout
+        return head + ("-dirty" if dirty.strip() else "")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def model_files(wf: dict) -> dict[str, int | None]:
+    """Every model file the workflow's nodes name -> its size in bytes (None = not found).
+    Size is cheap and catches a swapped file; reproduce.py --check --hashes does SHA-256."""
+    out: dict[str, int | None] = {}
+    for node in wf.values():
+        for v in node.get("inputs", {}).values():
+            if isinstance(v, str) and v.endswith(MODEL_EXT):
+                hits = list((COMFY_DIR / "models").glob(f"*/{v}"))
+                out[v] = hits[0].stat().st_size if hits else None
+    return out
+
+
+def environment(wf: dict) -> dict:
+    """What a reader needs to tell whether their setup matches this row's."""
+    try:
+        driver = subprocess.run(["nvidia-smi", "--query-gpu=driver_version",
+                                 "--format=csv,noheader"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        driver = None
+    cpu = next((line.split(":", 1)[1].strip() for line in
+                Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith("model name")), platform.processor() or None)
+    import psutil
+    nodes_dir = COMFY_DIR / "custom_nodes"
+    return {
+        "genbench_commit": _git(ROOT),
+        "comfy_commit": _git(COMFY_DIR),
+        "custom_nodes": {d.name: _git(d) for d in sorted(nodes_dir.iterdir())
+                         if (d / ".git").exists()},
+        "custom_node_files": sorted(f.name for f in nodes_dir.glob("*.py")),
+        "nvidia_driver": driver,
+        "cpu": cpu,
+        "ram_total_mib": round(psutil.virtual_memory().total / 2**20),
+        "kernel": platform.release(),
+        "python": platform.python_version(),
+        "model_files": model_files(wf),
+    }
+
+
 # --- plumbing ---------------------------------------------------------------------------------
 def dump_raw(path: Path, res: Result, samples: list[Sample], meta: dict,
              vram_readings: list[tuple[float, int]]) -> None:
@@ -263,6 +325,7 @@ def main() -> None:
         set_input(wf, "PrimitiveStringMultiline", "value", a.prompt)
 
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    env = environment(wf)              # once per batch: none of it changes between repeats
     for i in range(a.repeat):
         running, pending = comfy.queue_size()      # checked before EVERY repeat: a browser click
         if running or pending:                     # mid-batch would share the GPU with our run
@@ -283,7 +346,7 @@ def main() -> None:
                 "comfy_version": stats["system"].get("comfyui_version"),
                 "torch": stats["system"].get("pytorch_version"),
                 "device": stats["devices"][0]["name"] if stats.get("devices") else None,
-                "vram_budget": vram_budget(stats)}
+                "vram_budget": vram_budget(stats), "environment": env}
         with Monitor(interval_ms=100) as mon:
             res = comfy.run(wf)
 
