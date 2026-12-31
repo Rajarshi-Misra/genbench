@@ -8,6 +8,20 @@ run. Every number in a table can be traced back to a raw event log.
 
 First target: an RTX 3050 6 GB laptop GPU with 15 GB of RAM, running FLUX.2 klein 4B.
 
+## Results
+
+**[Swapping FLUX.2 klein's text encoder from BF16 to fp8](write-ups/klein-fp8-text-encoder/README.md)**
+(RTX 3050 6 GB, 1024x1024, 4 steps, median total time per image):
+
+| Run | Runs per encoder | BF16 encoder | fp8 encoder | Change |
+|---|---|---|---|---|
+| Cold | 3 | 31.4 s | 24.8 s | 21% less |
+| New prompt | 9 | 22.1 s | 18.7 s | 15% less |
+| Warm (same prompt, new seed) | 9 | 12.7 s | 13.0 s | no real change |
+
+Source: `benchmarks/2026-12-15.jsonl`, lines 67-129. To try it, drag
+[this workflow](workflows/ui/klein_fp8_text_encoder.json) into ComfyUI.
+
 ## What it measures
 
 For each run:
@@ -19,7 +33,9 @@ For each run:
   RAM, system RAM, swap. Peaks are reported overall and per phase.
 - **Validity**: each row carries an `invalid` list. A run that waited in a queue, came
   back from cache, or was meant to be cold but had models loaded is flagged, not silently
-  kept.
+  kept. New-prompt rows (named `*-newprompt`) are always flagged "not a warm measurement",
+  because they re-encode the text on purpose. That flag is expected, and
+  `genbench.report` keeps those rows and lists them as "new prompt".
 
 Run types:
 
@@ -41,6 +57,9 @@ Run types:
    ```bash
    uv run python -m genbench.reproduce --check
    ```
+
+The full reproduce run needs about 29 GB of model files, because it also runs a FLUX.1
+schnell reference that the write-up does not cover.
 
 ComfyUI must be **stopped** before any sweep: genbench starts its own server with the
 flags under test, and stops it afterwards.
@@ -87,6 +106,7 @@ removed, so those levels may need the ComfyUI commit recorded in the rows.
 | `genbench/reproduce.py` | model file list (sources, sizes, SHA-256) and the full run order |
 | `comfy_nodes/` | ComfyUI node: load the text encoder, encode, free it |
 | `workflows/` | ComfyUI workflows in API format |
+| `write-ups/` | results written up, with images |
 | `benchmarks/<date>.jsonl` | one summary row per run |
 | `benchmarks/raw/` | every event and memory sample per run |
 | `benchmarks/logs/` | ComfyUI's console output per server start |
